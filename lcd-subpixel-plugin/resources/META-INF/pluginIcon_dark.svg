@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
+  <!-- one LCD pixel: blue, green, red subpixels (BGR panel) -->
+  <rect x="4" y="15" width="9" height="21" rx="2" fill="#548AF7"/>
+  <rect x="15.5" y="15" width="9" height="21" rx="2" fill="#5FB865"/>
+  <rect x="27" y="15" width="9" height="21" rx="2" fill="#F2777A"/>
+  <!-- swap R and B -->
+  <g fill="none" stroke="#CED0D6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8.5 11.5 C 11 3.5, 29 3.5, 31.5 11.5"/>
+    <path d="M28.3 9.1 L31.5 11.5 L32.7 7.7"/>
+    <path d="M11.7 9.1 L8.5 11.5 L7.3 7.7"/>
+  </g>
+</svg>

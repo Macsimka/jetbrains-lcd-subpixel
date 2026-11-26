@@ -1,6 +1,5 @@
 package lcdsubpixel;
 
-import com.intellij.diagnostic.VMOptions;
 import com.intellij.ide.ui.AntialiasingType;
 import com.intellij.ide.ui.UISettings;
 import com.intellij.notification.Notification;
@@ -8,13 +7,17 @@ import com.intellij.notification.NotificationAction;
 import com.intellij.notification.NotificationType;
 import com.intellij.openapi.application.Application;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ApplicationNamesInfo;
 import com.intellij.openapi.application.ModalityState;
+import com.intellij.openapi.application.PathManager;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.options.ShowSettingsUtil;
 import com.intellij.openapi.util.SystemInfo;
 import com.intellij.util.concurrency.AppExecutorUtil;
 
 import java.awt.Window;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -140,19 +143,38 @@ final class SubpixelController {
     }
 
     /**
+     * The per-user VM options file the launcher reads (Help | Edit Custom VM Options), located in the
+     * config dir: "<script>64.exe.vmoptions" on Windows, "<script>64.vmoptions" on Linux, "<script>.vmoptions" on macOS.
+     */
+    private static Path userVmOptionsFile() {
+        String script = ApplicationNamesInfo.getInstance().getScriptName();
+        String name = SystemInfo.isWindows ? script + "64.exe.vmoptions"
+                : SystemInfo.isMac ? script + ".vmoptions"
+                : script + "64.vmoptions";
+        return PathManager.getConfigDir().resolve(name);
+    }
+
+    /** The native launcher reads the file in the platform encoding. */
+    private static Charset vmOptionsCharset() {
+        try {
+            return Charset.forName(System.getProperty("sun.jnu.encoding", "UTF-8"));
+        } catch (RuntimeException e) {
+            return StandardCharsets.UTF_8;
+        }
+    }
+
+    /**
      * Fallback when self-attach is blocked: add -javaagent to the user VM options and restart.
      * Runs off the EDT. The jar lives in the config dir, so the line cannot dangle after cache cleanup.
      */
     private static void enableViaVmOptions() {
         try {
             Path agent = AgentInstaller.extractAgent();
-            Path file = VMOptions.getUserOptionsFile();
-            if (file == null || !VMOptions.canWriteOptions()) {
-                throw new IllegalStateException("VM options file is not writable");
-            }
+            Path file = userVmOptionsFile();
+            Charset charset = vmOptionsCharset();
             List<String> lines = new ArrayList<>();
             if (Files.exists(file)) {
-                for (String line : Files.readAllLines(file, VMOptions.getFileCharset())) {
+                for (String line : Files.readAllLines(file, charset)) {
                     if (!line.contains(AGENT_MARKER)) {
                         lines.add(line);
                     }
@@ -162,7 +184,7 @@ final class SubpixelController {
             Files.createDirectories(file.getParent());
             Path tmp = Files.createTempFile(file.getParent(), "vmoptions", ".tmp");
             try {
-                Files.write(tmp, lines, VMOptions.getFileCharset());
+                Files.write(tmp, lines, charset);
                 Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } finally {
                 Files.deleteIfExists(tmp);

@@ -3,7 +3,9 @@
 # Works on Windows PowerShell 5.1 and pwsh 7 (Linux/macOS, used by CI).
 param(
     [string]$Ide = "$env:LOCALAPPDATA\Programs\CLion",
-    [string]$Jdk = $(if ($env:JAVA_HOME) { $env:JAVA_HOME } else { Join-Path $Ide 'jbr' })
+    [string]$Jdk = $(if ($env:JAVA_HOME) { $env:JAVA_HOME } else { Join-Path $Ide 'jbr' }),
+    # Plugin version written into plugin.xml (CI passes the git tag without the leading 'v').
+    [string]$Version = ''
 )
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -20,7 +22,7 @@ $agentJar = Join-Path (Split-Path $root -Parent) (Join-Path 'lcd-bgr-agent' (Joi
 
 Remove-Item -Recurse -Force $out -ErrorAction SilentlyContinue
 $classes = Join-Path $out 'classes'
-New-Item -ItemType Directory -Force (Join-Path $classes 'agent'), (Join-Path $classes 'META-INF') | Out-Null
+New-Item -ItemType Directory -Force (Join-Path $classes 'agent') | Out-Null
 
 # 2. Compile plugin classes against the IDE jars + the bundled JNA module
 $jna = Get-ChildItem (Join-Path $Ide 'plugins') -Recurse -Filter 'intellij.libraries.jna.jar' | Select-Object -First 1
@@ -29,7 +31,14 @@ $cp = (Join-Path $ideLib '*') + [System.IO.Path]::PathSeparator + $jna.FullName
 $sources = Get-ChildItem (Join-Path $root 'src') -Recurse -Filter *.java | ForEach-Object FullName
 & $javac --release 25 -nowarn -cp $cp -d $classes @sources
 if ($LASTEXITCODE -ne 0) { throw 'javac failed' }
-Copy-Item (Join-Path $root (Join-Path 'resources' (Join-Path 'META-INF' 'plugin.xml'))) (Join-Path $classes 'META-INF')
+Copy-Item (Join-Path (Join-Path $root 'resources') '*') $classes -Recurse -Force   # plugin.xml, icons
+if ($Version) {
+    if ($Version -notmatch '^\d+(\.\d+){1,3}([-.][0-9A-Za-z.]+)?$') { throw "bad version: $Version" }
+    $xmlPath = Join-Path (Join-Path $classes 'META-INF') 'plugin.xml'
+    $xml = [System.IO.File]::ReadAllText($xmlPath)
+    $xml = [regex]::Replace($xml, '<version>[^<]*</version>', "<version>$Version</version>")
+    [System.IO.File]::WriteAllText($xmlPath, $xml, (New-Object System.Text.UTF8Encoding($false)))
+}
 Copy-Item $agentJar (Join-Path (Join-Path $classes 'agent') 'lcd-bgr-agent.jar')
 
 # 3. Pack: plugin jar, then the distributable zip lcd-subpixel/lib/lcd-subpixel.jar

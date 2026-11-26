@@ -1,24 +1,64 @@
 <idea-plugin require-restart="true">
-  <id>lcd.subpixel.order</id>
+  <id>io.github.macsimka.lcdsubpixel</id>
   <name>LCD Subpixel Order (RGB/BGR per Monitor)</name>
-  <version>0.1.0</version>
-  <vendor>lcd-subpixel</vendor>
+  <!-- Replaced by the build from the git tag (build.ps1 -Version). -->
+  <version>0.2.0</version>
+  <vendor url="https://github.com/Macsimka/jetbrains-lcd-subpixel">Macsimka</vendor>
   <idea-version since-build="263"/>
 
   <description><![CDATA[
-    Makes subpixel (ClearType-style) text antialiasing in JetBrains IDEs use the correct
-    subpixel order for each monitor. The IDE always draws subpixel text in RGB order, so
-    BGR panels show colour fringes.
+    <p>Fixes colour fringes around text on <b>BGR</b> monitors and on mixed RGB&nbsp;+&nbsp;BGR setups.
+    Subpixel (ClearType-style) antialiasing uses the right subpixel order for each monitor.</p>
+
+    <p>The IDE always draws subpixel text in RGB order: <code>AntialiasingType.SUBPIXEL</code> is
+    hard-coded to <code>LCD_HRGB</code>, and the Windows ClearType orientation is ignored
+    (<a href="https://youtrack.jetbrains.com/issue/JBR-3129">JBR-3129</a>). On BGR panels every glyph
+    gets coloured edges, so users have to fall back to Greyscale.</p>
+
+    <h3>What it does</h3>
     <ul>
-      <li>Picks up the Windows ClearType setting (per monitor when the ClearType Text Tuner has been run).</li>
-      <li>Switches order live when a window moves to another monitor.</li>
-      <li>Turns on Subpixel antialiasing once on first start (with Undo).</li>
-      <li>Settings: Appearance &amp; Behavior &gt; LCD Subpixel Order.</li>
+      <li>Takes the order from the Windows ClearType settings, per monitor when the ClearType Text Tuner has been run.</li>
+      <li>Switches the order live when a window moves to another monitor.</li>
+      <li>Turns on Subpixel antialiasing once on first start, with Undo.</li>
+      <li>Lets you override each monitor: <i>Settings | Appearance &amp; Behavior | LCD Subpixel Order</i>.</li>
     </ul>
-    Implementation: a tiny Java2D agent loaded into the running IDE, which only changes the
-    R/B channel order used when glyphs are blended. The glyphs themselves are rasterized as before (GDI ClearType for
-    system fonts such as Consolas, FreeType for bundled fonts).
+
+    <h3>How it works</h3>
+    <p>In Java2D the subpixel order is only the blend-time flag <code>FontInfo.lcdRGBOrder</code>.
+    The plugin loads a tiny Java agent into the running IDE. The agent sets that flag from the
+    monitor of the surface being drawn and doesn't change how glyphs are rasterized: system fonts
+    such as Consolas still go through GDI ClearType, bundled fonts through FreeType. The IDE has no
+    public API for this, so instrumentation is the only way. If runtime loading is ever blocked,
+    the plugin offers to enable the agent through VM options instead.</p>
+
+    <h3>Related issues</h3>
+    <ul>
+      <li><a href="https://youtrack.jetbrains.com/issue/JBR-3129">JBR-3129</a>: subpixel text rendering does not respect the system's BGR setting on Windows (open since 2021).</li>
+      <li><a href="https://youtrack.jetbrains.com/issue/IDEA-147281">IDEA-147281</a>: the IDE does not respect the system ClearType settings (open since 2015).</li>
+      <li><a href="https://youtrack.jetbrains.com/issue/IJPL-132651">IJPL-132651</a>: no way to change the subpixel order on Linux (closed as a duplicate of IDEA-57233).</li>
+      <li><a href="https://youtrack.jetbrains.com/issue/FL-17767">FL-17767</a>: per-screen pixel geometry for subpixel AA (Fleet, shelved).</li>
+      <li><a href="https://intellij-support.jetbrains.com/hc/en-us/community/posts/115000433850">Community thread</a>: setting the BGR order for subpixel antialiasing.</li>
+    </ul>
+    <p>The plugin becomes unnecessary once the platform supports this natively. Vote for JBR-3129.</p>
+
+    <h3>Requirements and notes</h3>
+    <ul>
+      <li>IDE 2026.3 or newer. Windows is the main target; on Linux the system-wide order comes from the desktop font settings.</li>
+      <li>Only text drawn with Subpixel antialiasing is affected; Greyscale text and macOS are left alone.</li>
+      <li>On start the JDK logs a "Java agent has been loaded dynamically" warning to idea.log. This is expected.</li>
+    </ul>
+
+    <p>Source code, issues and manual builds: <a href="https://github.com/Macsimka/jetbrains-lcd-subpixel">GitHub</a></p>
   ]]></description>
+
+  <change-notes><![CDATA[
+    <ul>
+      <li>First Marketplace release.</li>
+      <li>Per-monitor RGB/BGR order with live switching when windows move between monitors.</li>
+      <li>Auto-detection from Windows ClearType settings (per monitor via the ClearType Text Tuner).</li>
+      <li>Settings page with per-monitor overrides; Subpixel antialiasing is enabled once with Undo.</li>
+    </ul>
+  ]]></change-notes>
 
   <dependencies>
     <plugin id="com.intellij.modules.platform"/>

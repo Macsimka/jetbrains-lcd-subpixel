@@ -21,6 +21,13 @@ Windows ClearType settings. You can override any monitor under
 
 Requires IDE 2026.3+ (build 263, JBR 25).
 
+Related platform issues (please vote):
+[JBR-3129](https://youtrack.jetbrains.com/issue/JBR-3129),
+[IDEA-147281](https://youtrack.jetbrains.com/issue/IDEA-147281).
+
+Publishing to JetBrains Marketplace is covered in [MARKETPLACE.md](MARKETPLACE.md). The
+license is [MIT](LICENSE).
+
 ## Contents
 
 | Path | What |

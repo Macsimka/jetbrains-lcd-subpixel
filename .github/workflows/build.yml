@@ -13,6 +13,8 @@ permissions:
 env:
   # IntelliJ platform line to compile against (plugin since-build 263 = 2026.3)
   IDE_MAJOR: '2026.3'
+  # Secrets cannot be tested in `if:` directly; expose only whether the token exists.
+  HAS_MARKETPLACE_TOKEN: ${{ secrets.JETBRAINS_MARKETPLACE_TOKEN != '' }}
 
 jobs:
   build:
@@ -56,7 +58,9 @@ jobs:
 
       - name: Build plugin
         shell: pwsh
-        run: ./lcd-subpixel-plugin/build.ps1 -Ide "$PWD/ide" -Jdk "$env:JAVA_HOME"
+        run: |
+          $version = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF_NAME.Substring(1) } else { '' }
+          ./lcd-subpixel-plugin/build.ps1 -Ide "$PWD/ide" -Jdk "$env:JAVA_HOME" -Version $version
 
       - name: Agent self-test (headless)
         shell: pwsh
@@ -73,3 +77,19 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: lcd-subpixel-plugin/out/lcd-subpixel-plugin.zip
+
+      # Needs the repo secret JETBRAINS_MARKETPLACE_TOKEN (plugins.jetbrains.com > profile > My Tokens).
+      # Only works after the first version was uploaded by hand; skipped while the secret is missing.
+      - name: Publish to JetBrains Marketplace
+        if: startsWith(github.ref, 'refs/tags/v') && env.HAS_MARKETPLACE_TOKEN == 'true'
+        env:
+          MARKETPLACE_TOKEN: ${{ secrets.JETBRAINS_MARKETPLACE_TOKEN }}
+        run: |
+          code=$(curl -s -o response.txt -w '%{http_code}' \
+            -H "Authorization: Bearer $MARKETPLACE_TOKEN" \
+            -F xmlId=io.github.macsimka.lcdsubpixel \
+            -F channel=stable \
+            -F file=@lcd-subpixel-plugin/out/lcd-subpixel-plugin.zip \
+            https://plugins.jetbrains.com/plugin/uploadPlugin)
+          cat response.txt; echo
+          test "$code" -ge 200 -a "$code" -lt 300
