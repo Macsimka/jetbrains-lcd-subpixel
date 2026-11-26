@@ -8,11 +8,15 @@ The IntelliJ Platform hard-codes subpixel antialiasing to `LCD_HRGB`
 orientation and offers no option to change it (JBR-3129). On a BGR panel every glyph ends up
 with colour fringes, and the usual workaround is to switch to Greyscale.
 
+![Settings › Appearance & Behavior › LCD Subpixel Order](docs/settings-page.png)
+
 ## Install (users)
 
-1. Download `lcd-subpixel-plugin.zip` from the latest
-   [Actions run](../../actions/workflows/build.yml) or from [Releases](../../releases).
-2. Settings → Plugins → ⚙ → **Install Plugin from Disk…**, then restart the IDE.
+1. Install **LCD Subpixel Order** from
+   [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/36509-lcd-subpixel-order-rgb-bgr-per-monitor-)
+   (Settings → Plugins → Marketplace), or download `lcd-subpixel-plugin.zip` from
+   [Releases](../../releases) and use Settings → Plugins → ⚙ → **Install Plugin from Disk…**.
+2. Restart the IDE.
 
 Nothing else is needed. The plugin loads its fix into the running IDE and switches
 antialiasing to Subpixel once, with an Undo option. It takes each monitor's order from the
