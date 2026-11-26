@@ -1,0 +1,75 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write # attach the zip to GitHub Releases on v* tags
+
+env:
+  # IntelliJ platform line to compile against (plugin since-build 263 = 2026.3)
+  IDE_MAJOR: '2026.3'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Resolve IntelliJ IDEA ${{ env.IDE_MAJOR }} download
+        id: ide
+        run: |
+          json=$(curl -fsSL "https://data.services.jetbrains.com/products/releases?code=IIU&type=release&majorVersion=${IDE_MAJOR}&latest=true")
+          url=$(jq -r '.IIU[0].downloads.linux.link' <<<"$json")
+          sha=$(jq -r '.IIU[0].downloads.linux.checksumLink' <<<"$json")
+          test "$url" != "null"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "name=$(basename "$url" .tar.gz)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache IDE jars
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ide
+          key: ${{ steps.ide.outputs.name }}-jars-v1
+
+      - name: Download IDE jars
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL -o ide.tar.gz "${{ steps.ide.outputs.url }}"
+          echo "$(curl -fsSL "${{ steps.ide.outputs.sha }}" | cut -d' ' -f1)  ide.tar.gz" | sha256sum -c -
+          mkdir -p ide
+          tar -xzf ide.tar.gz -C ide --strip-components=1 --wildcards '*/lib/*' '*/plugins/jna-plugin/*'
+          rm ide.tar.gz
+          ls ide/lib | head
+          find ide/plugins -name 'intellij.libraries.jna.jar'
+
+      - name: Build plugin
+        shell: pwsh
+        run: ./lcd-subpixel-plugin/build.ps1 -Ide "$PWD/ide" -Jdk "$env:JAVA_HOME"
+
+      - name: Agent self-test (headless)
+        shell: pwsh
+        run: ./lcd-bgr-agent/test/selftest.ps1 -Jdk "$env:JAVA_HOME"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lcd-subpixel-plugin
+          path: lcd-subpixel-plugin/out/lcd-subpixel-plugin.zip
+          if-no-files-found: error
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: lcd-subpixel-plugin/out/lcd-subpixel-plugin.zip

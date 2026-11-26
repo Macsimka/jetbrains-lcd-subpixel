@@ -1,0 +1,38 @@
+<idea-plugin require-restart="true">
+  <id>lcd.subpixel.order</id>
+  <name>LCD Subpixel Order (RGB/BGR per Monitor)</name>
+  <version>0.1.0</version>
+  <vendor>lcd-subpixel</vendor>
+  <idea-version since-build="263"/>
+
+  <description><![CDATA[
+    Makes subpixel (ClearType-style) text antialiasing in JetBrains IDEs use the correct
+    subpixel order for each monitor. The IDE always draws subpixel text in RGB order, so
+    BGR panels show colour fringes.
+    <ul>
+      <li>Picks up the Windows ClearType setting (per monitor when the ClearType Text Tuner has been run).</li>
+      <li>Switches order live when a window moves to another monitor.</li>
+      <li>Turns on Subpixel antialiasing once on first start (with Undo).</li>
+      <li>Settings: Appearance &amp; Behavior &gt; LCD Subpixel Order.</li>
+    </ul>
+    Implementation: a tiny Java2D agent loaded into the running IDE, which only changes the
+    R/B channel order used when glyphs are blended. The glyphs themselves are rasterized as before (GDI ClearType for
+    system fonts such as Consolas, FreeType for bundled fonts).
+  ]]></description>
+
+  <dependencies>
+    <plugin id="com.intellij.modules.platform"/>
+    <module name="intellij.libraries.jna"/>
+  </dependencies>
+
+  <applicationListeners>
+    <listener class="lcdsubpixel.SubpixelStartup" topic="com.intellij.ide.AppLifecycleListener"/>
+  </applicationListeners>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <applicationService serviceImplementation="lcdsubpixel.SubpixelSettings"/>
+    <applicationConfigurable parentId="appearance" instance="lcdsubpixel.SubpixelConfigurable"
+                             id="lcd.subpixel.order" displayName="LCD Subpixel Order"/>
+    <notificationGroup id="LCD Subpixel" displayType="BALLOON"/>
+  </extensions>
+</idea-plugin>
