@@ -44,3 +44,6 @@ the first upload.**
 3. Release by pushing a tag: `git tag v0.2.1 && git push origin v0.2.1`. CI builds the zip
    with that version, attaches it to the GitHub Release and uploads it to the Marketplace.
    JetBrains still reviews every version.
+4. For a GitHub-only release (for example a version already uploaded by hand), put
+   `[skip-marketplace]` in the annotated tag message:
+   `git tag -a v0.2.0 -m "v0.2.0 [skip-marketplace]"`.

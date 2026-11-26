@@ -80,11 +80,18 @@ jobs:
 
       # Needs the repo secret JETBRAINS_MARKETPLACE_TOKEN (plugins.jetbrains.com > profile > My Tokens).
       # Only works after the first version was uploaded by hand; skipped while the secret is missing.
+      # Put "[skip-marketplace]" in an annotated tag's message to release on GitHub only
+      # (e.g. a version that was already uploaded to the Marketplace by hand).
       - name: Publish to JetBrains Marketplace
         if: startsWith(github.ref, 'refs/tags/v') && env.HAS_MARKETPLACE_TOKEN == 'true'
         env:
           MARKETPLACE_TOKEN: ${{ secrets.JETBRAINS_MARKETPLACE_TOKEN }}
         run: |
+          git fetch --quiet --depth=1 origin "+refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}" || true
+          if git tag -l --format='%(contents)' "$GITHUB_REF_NAME" | grep -qi 'skip-marketplace'; then
+            echo "Tag message asks to skip the Marketplace upload."
+            exit 0
+          fi
           code=$(curl -s -o response.txt -w '%{http_code}' \
             -H "Authorization: Bearer $MARKETPLACE_TOKEN" \
             -F xmlId=io.github.macsimka.lcdsubpixel \
